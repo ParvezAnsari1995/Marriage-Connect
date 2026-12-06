@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender { MALE FEMALE OTHER }
+enum InterestStatus { PENDING ACCEPTED REJECTED CANCELLED }
+enum UserStatus { ACTIVE PENDING_VERIFICATION SUSPENDED DELETED }
+
+model User {
+  id           String     @id @default(cuid())
+  phone        String     @unique
+  email        String?    @unique
+  status       UserStatus @default(PENDING_VERIFICATION)
+  isAdult      Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  profile      Profile?
+  sentInterests Interest[] @relation("SentInterests")
+  receivedInterests Interest[] @relation("ReceivedInterests")
+}
+
+model Profile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName     String
+  dateOfBirth     DateTime
+  gender          Gender
+  city            String
+  state           String
+  education       String?
+  occupation      String?
+  about           String?  @db.VarChar(1200)
+  photoUrl        String?
+  isVisible       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Interest {
+  id          String         @id @default(cuid())
+  senderId    String
+  receiverId  String
+  status      InterestStatus @default(PENDING)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  sender      User           @relation("SentInterests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    User           @relation("ReceivedInterests", fields: [receiverId], references: [id], onDelete: Cascade)
+  match       Match?
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+model Match {
+  id           String   @id @default(cuid())
+  interestId   String   @unique
+  interest     Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+  userAId      String
+  userBId      String
+  createdAt    DateTime @default(now())
+  conversation Conversation?
+  @@unique([userAId, userBId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  matchId   String   @unique
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderUserId   String
+  body           String       @db.VarChar(4000)
+  createdAt      DateTime     @default(now())
+  @@index([conversationId, createdAt])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  @@unique([blockerId, blockedId])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  reporterId  String
+  reportedId  String
+  reason      String
+  details     String?  @db.VarChar(2000)
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+}
